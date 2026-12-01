@@ -247,9 +247,10 @@ function Archive({s,setS}){
     <rect x="240" y="4" width="8" height="8" fill="#94a3b8"/><text x="252" y="12" fontSize="10" fill="#64748b">{prev.year}</text><rect x="295" y="4" width="8" height="8" fill="#0ea5e9"/><text x="307" y="12" fontSize="10" fill="#64748b">{s.year}</text></svg></>}</div></div>)}
 
 function App({pin,setPin,lockOn,setLock,bio,setBio}){
- const [s,setS]=useState(load);const [pk,setPk]=useState(false);const [ac,setAc]=useState(false);const [lang,setLang]=useState(LANG);const [dr,setDr]=useState(false);
+ const [s,setS]=useState(load);const [pk,setPk]=useState(false);const [ac,setAc]=useState(false);const [lang,setLang]=useState(LANG);const [dr,setDr]=useState(false);const [pf,setPf]=useState(false);
  const toggleLang=()=>{LANG=LANG==='ko'?'en':'ko';try{localStorage.setItem('gagyebu-lang',LANG)}catch(e){}document.documentElement.lang=LANG;setLang(LANG);setTimeout(()=>doNode(document.body),0)};const [sess,setSess]=useState(readSess);const [sync,setSync]=useState(readSess()?'syncing':'off');
- const skip=React.useRef(true),sRef=React.useRef(s),tmr=React.useRef(null);sRef.current=s;const [tab,setTab]=useState('dash');const [fx,setFx]=useState(false);const [bk,setBk]=useState(false);const [txt,setTxt]=useState('');
+ const skip=React.useRef(true),sRef=React.useRef(s),tmr=React.useRef(null);sRef.current=s;
+ const pr=s.profile||{},dn=pr.name||(sess?sess.email.split('@')[0]:'Guest');const [tab,setTab]=useState('dash');const [fx,setFx]=useState(false);const [bk,setBk]=useState(false);const [txt,setTxt]=useState('');
  useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}
   if(skip.current){skip.current=false;return}
   lset(TS,String(Date.now()));
@@ -284,11 +285,13 @@ function App({pin,setPin,lockOn,setLock,bio,setBio}){
   {dr&&<div className="fixed inset-0 z-[60]"><div className="absolute inset-0 bg-slate-900/50" onClick={()=>setDr(false)}/>
    <aside className="slide absolute right-0 top-0 h-full w-72 max-w-[85%] overflow-auto bg-white p-4 text-slate-900 shadow-2xl" style={{paddingTop:'calc(env(safe-area-inset-top,0px) + 1rem)'}}>
     <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold">Menu</h3><button onClick={()=>setDr(false)} className="text-slate-400">✕</button></div>
+    <button className="mb-4 flex w-full items-center gap-3 rounded-xl bg-slate-50 p-3 text-left" onClick={()=>{setDr(false);setPf(true)}}><Avatar pic={pr.pic} name={dn} size={48}/><div className="min-w-0"><p className="truncate font-semibold">{dn}</p><p className="truncate text-xs text-slate-500">{sess?sess.email:'Not signed in'}</p></div></button>
     <div className="space-y-2">
      <button className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-left text-sm font-medium text-slate-800 hover:bg-slate-50" onClick={()=>{setDr(false);setPk(true)}}>{pin&&lockOn?'🔒':'🔓'} Password</button>
      <button className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-left text-sm font-medium text-slate-800 hover:bg-slate-50" onClick={()=>{setDr(false);setAc(true)}}>{sess?({synced:'☁️ Synced',syncing:'↻ Syncing',offline:'⚠️ Offline'}[sync]||'☁️'):'👤 Log in'}</button>
      <button className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-left text-sm font-medium text-slate-800 hover:bg-slate-50" onClick={toggleLang}>🌐 Language <span className="float-right text-slate-500">{lang==='ko'?'한국어':'English'}</span></button></div>
    </aside></div>}
+  {pf&&<ProfileModal s={s} setS={setS} email={sess?sess.email:''} onClose={()=>setPf(false)}/>}
   {ac&&<Account sess={sess} sync={sync} onAuth={n=>{setSess(n);setSync('syncing');setAc(false)}} onOut={()=>{lset(SESS,null);setSess(null);setSync('off');setAc(false)}} onSync={doSync} onClose={()=>setAc(false)}/>}
   {pk&&<PinSettings pin={pin} setPin={setPin} lockOn={lockOn} setLock={setLock} bio={bio} setBio={setBio} onClose={()=>setPk(false)}/>}
   {fx&&<Modal title="Exchange Rates (₩ per 1 unit)" onClose={()=>setFx(false)}><div className="space-y-3">
@@ -325,7 +328,7 @@ const KO={'Dashboard':'대시보드','Ledger 가계부':'가계부 입력','Year
 'Email':'이메일','Account password (6+ characters)':'계정 비밀번호 (6자 이상)','Log in':'로그인','Create account':'계정 만들기','Use the same account on every device to see the same budget. This is separate from the app lock password.':'모든 기기에서 같은 계정을 쓰면 같은 가계부가 보입니다. 앱 잠금 비밀번호와는 별개입니다.',
 'Enter a valid email and a password of 6+ characters':'올바른 이메일과 6자 이상의 비밀번호를 입력하세요','Account created. Check your email to confirm it, then log in.':'계정이 만들어졌습니다. 이메일에서 확인한 뒤 로그인하세요.','No connection. Try again when online.':'연결되지 않았습니다. 온라인일 때 다시 시도하세요.',
 "Your account already has saved data.\n\nOK = use the account's data (replaces this device).\nCancel = upload this device's data (replaces the account's data).":'계정에 이미 저장된 데이터가 있습니다.\n\n확인 = 계정 데이터 사용 (이 기기의 데이터를 대체)\n취소 = 이 기기의 데이터 업로드 (계정 데이터를 대체)',
-'Fingerprint / Face unlock':'지문 / 얼굴 잠금 해제','On. Unlock with your device fingerprint or face. The password still works. To turn off, type your current password below first.':'켜짐. 기기의 지문 또는 얼굴로 잠금을 해제합니다. 비밀번호도 계속 사용할 수 있습니다. 끄려면 먼저 아래에 현재 비밀번호를 입력하세요.','Off. Turn on to unlock with your fingerprint or face.':'꺼짐. 켜면 지문이나 얼굴로 잠금을 해제할 수 있습니다.','Enter your current password below to turn it off':'끄려면 아래에 현재 비밀번호를 입력하세요','Could not set up fingerprint on this device':'이 기기에서 지문을 설정할 수 없습니다','🔐 Use fingerprint':'🔐 지문으로 잠금 해제','Company name':'회사명','Location':'위치','e.g. Starbucks Gangnam':'예: 스타벅스 강남','Mark as important':'중요 표시','Mark important':'중요 표시','★ Important':'★ 중요','Account Balances':'계좌 잔액','Total balance':'총 잔액','📍 Add location':'📍 위치 추가','🏢 Add company name':'🏢 회사명 추가','Show more (':'더 보기 (','more)':'건 남음)','Show less':'접기','Menu':'메뉴','🌐 Language':'🌐 언어','Private Ledger':'프라이빗 가계부','Show':'보기','Hide':'숨기기','Incorrect password':'비밀번호가 틀렸습니다','UNLOCK':'잠금 해제'};
+'Fingerprint / Face unlock':'지문 / 얼굴 잠금 해제','On. Unlock with your device fingerprint or face. The password still works. To turn off, type your current password below first.':'켜짐. 기기의 지문 또는 얼굴로 잠금을 해제합니다. 비밀번호도 계속 사용할 수 있습니다. 끄려면 먼저 아래에 현재 비밀번호를 입력하세요.','Off. Turn on to unlock with your fingerprint or face.':'꺼짐. 켜면 지문이나 얼굴로 잠금을 해제할 수 있습니다.','Enter your current password below to turn it off':'끄려면 아래에 현재 비밀번호를 입력하세요','Could not set up fingerprint on this device':'이 기기에서 지문을 설정할 수 없습니다','🔐 Use fingerprint':'🔐 지문으로 잠금 해제','Company name':'회사명','Location':'위치','e.g. Starbucks Gangnam':'예: 스타벅스 강남','Mark as important':'중요 표시','Mark important':'중요 표시','★ Important':'★ 중요','Account Balances':'계좌 잔액','Total balance':'총 잔액','📍 Add location':'📍 위치 추가','🏢 Add company name':'🏢 회사명 추가','Show more (':'더 보기 (','more)':'건 남음)','Show less':'접기','Menu':'메뉴','Edit profile':'프로필 수정','Change photo':'사진 변경','Remove photo':'사진 삭제','Your name':'이름 입력','Not signed in':'로그인하지 않음','Could not read that image':'이미지를 읽을 수 없습니다','Guest':'게스트','🌐 Language':'🌐 언어','Private Ledger':'프라이빗 가계부','Show':'보기','Hide':'숨기기','Incorrect password':'비밀번호가 틀렸습니다','UNLOCK':'잠금 해제'};
 const RX=[[/^You spent (.+) \((.+)%\) (less|more) than in (\d+)$/,m=>m[4]+'년보다 '+m[1]+' ('+m[2]+'%) '+(m[3]==='less'?'덜':'더')+' 썼어요'],[/^Delete (.+)\?$/,m=>m[1]+' 계좌를 삭제할까요?'],[/^Reset Year (\d+)$/,m=>m[1]+'년 초기화']];
 const trs=s=>{const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),c=m[2];if(!c)return s;let o=KO[c];if(o===undefined)for(const [r,f] of RX){const x=c.match(r);if(x){o=f(x);break}}return o===undefined?s:m[1]+o+m[3]};
 const TN=new WeakMap();
@@ -357,6 +360,19 @@ async function freshSess(){const s=readSess();if(!s)return null;if(s.exp>Date.no
  throw new Error('refresh')}
 const getRow=ss=>sb('/rest/v1/budgets?select=data&user_id=eq.'+ss.uid,{token:ss.at});
 const putRow=(ss,data)=>sb('/rest/v1/budgets',{method:'POST',token:ss.at,h:{Prefer:'resolution=merge-duplicates,return=minimal'},body:{user_id:ss.uid,data,updated_at:new Date().toISOString()}});
+function Avatar({pic,name,size=48}){const ini=(name||'?').trim().slice(0,1).toUpperCase();return pic?<img src={pic} alt="" className="shrink-0 rounded-full object-cover" style={{width:size,height:size}}/>:<div className="flex shrink-0 items-center justify-center rounded-full font-semibold text-white" style={{width:size,height:size,fontSize:size*0.42,background:'linear-gradient(135deg,#0ea5e9,#6366f1)'}}>{ini}</div>}
+function ProfileModal({s,setS,email,onClose}){
+ const pr=s.profile||{};const [name,setName]=useState(pr.name||'');const [pic,setPic]=useState(pr.pic||'');const [err,setErr]=useState('');
+ const onFile=ev=>{const f=ev.target.files&&ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const z=160,c=document.createElement('canvas');c.width=c.height=z;const x=c.getContext('2d');const m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,z,z);setPic(c.toDataURL('image/jpeg',0.8));setErr('')};im.onerror=()=>setErr('Could not read that image');im.src=rd.result};rd.readAsDataURL(f)};
+ const save=()=>{setS(p=>({...p,profile:{name:name.trim(),pic}}));onClose()};
+ return(<Modal title="Edit profile" onClose={onClose}><div className="space-y-4">
+  <div className="flex items-center gap-4"><Avatar pic={pic} name={name||email} size={72}/>
+   <div className="space-y-2"><label className={sec+' inline-block cursor-pointer'}>Change photo<input type="file" accept="image/*" className="hidden" onChange={onFile}/></label>
+   {pic&&<button type="button" className="block text-xs text-slate-500 underline" onClick={()=>setPic('')}>Remove photo</button>}</div></div>
+  {err&&<p className="text-sm text-red-600">{err}</p>}
+  <Field l="Name"><input className={inp} maxLength="30" placeholder="Your name" value={name} onChange={ev=>setName(ev.target.value)}/></Field>
+  <Field l="Email"><input className={inp+' bg-slate-50'} readOnly value={email||'-'}/></Field>
+  <button className={pri+' w-full'} onClick={save}>Save</button></div></Modal>)}
 function Account({sess,sync,onAuth,onOut,onSync,onClose}){
  const [em,setEm]=useState('');const [pw,setPw]=useState('');const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
  const go=async mode=>{setMsg('');if(!em.includes('@')||pw.length<6)return setMsg('Enter a valid email and a password of 6+ characters');setBusy(true);
