@@ -147,14 +147,14 @@ const now=new Date();const tot0=s.accounts.reduce((x,ac)=>x+conv(s,ac.start,ac.c
 function Ledger({s,setS}){
  const today=new Date().toISOString().slice(0,10);
  const blank=()=>({date:today.startsWith(s.year)?today:s.year+'-01-01',type:'expense',cat:'',acc:s.accounts[0]?.id||'',amt:'',cur:s.accounts[0]?.cur||'KRW',rec:false,memo:'',loc:'',co:'',star:false});
- const [f,setF]=useState(blank);const [ed,setEd]=useState(null);
+ const [f,setF]=useState(blank);const [ed,setEd]=useState(null);const [sl,setSl]=useState(false),[sc,setSc]=useState(false);
  const [fl,setFl]=useState({m:'',t:'',a:'',c:'',s:false});
  const [nc,setNc]=useState({name:'',type:'expense'});
  const cats=s.cats.filter(c=>c.type===f.type);
  const cat=cats.find(c=>c.name===f.cat)?f.cat:cats[0]?.name||'';
  const save=e=>{e.preventDefault();const amt=+f.amt;if(!(amt>0)||!f.acc)return;
   const t={...f,cat,amt,co:f.type==='income'?(f.co||'').trim():'',loc:(f.loc||'').trim(),id:ed||uid()};
-  setS(p=>({...p,tx:ed?p.tx.map(x=>x.id===ed?t:x):[...p.tx,t]}));setEd(null);setF({...blank(),type:f.type,acc:f.acc,cur:f.cur})};
+  setS(p=>({...p,tx:ed?p.tx.map(x=>x.id===ed?t:x):[...p.tx,t]}));setEd(null);setSl(false);setSc(false);setF({...blank(),type:f.type,acc:f.acc,cur:f.cur})};
  const genRec=()=>{const mo=today.slice(0,7);if(!today.startsWith(s.year))return alert('Current month is outside the active year.');
   setS(p=>{const rec=p.tx.filter(t=>t.rec&&t.date.slice(0,7)<mo);const latest={};rec.forEach(t=>{const k=t.cat+t.memo+t.acc;if(!latest[k]||t.date>latest[k].date)latest[k]=t});
    const add=Object.values(latest).filter(t=>!p.tx.some(x=>x.rec&&x.cat===t.cat&&x.memo===t.memo&&x.acc===t.acc&&x.date.slice(0,7)===mo)).map(t=>({...t,id:uid(),date:mo+'-'+t.date.slice(8)}));
@@ -171,11 +171,14 @@ function Ledger({s,setS}){
     <Field l="Account"><select className={inp} value={f.acc} onChange={e=>setF({...f,acc:e.target.value,cur:s.accounts.find(a=>a.id===e.target.value)?.cur||f.cur})}>{s.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field></div>
    <Field l="Amount"><CurBox cur={f.cur} setCur={c=>setF({...f,cur:c})} val={f.amt} setVal={v=>setF({...f,amt:v})}/></Field>
    <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={f.rec} onChange={e=>setF({...f,rec:e.target.checked})}/> Recurring (monthly)</label>
-   {f.type==='income'&&<Field l="Company name"><input className={inp} value={f.co||''} onChange={e=>setF({...f,co:e.target.value})}/></Field>}
-   <Field l="Location"><input className={inp} placeholder="e.g. Starbucks Gangnam" value={f.loc||''} onChange={e=>setF({...f,loc:e.target.value})}/></Field>
    <Field l="Memo"><input className={inp} value={f.memo} onChange={e=>setF({...f,memo:e.target.value})}/></Field>
+   {(!sl||(f.type==='income'&&!sc))&&<div className="flex flex-wrap gap-2">
+    {!sl&&<button type="button" onClick={()=>setSl(true)} className="rounded-full border border-dashed border-slate-300 px-3 py-1 text-xs text-slate-600 hover:border-slate-500 hover:bg-slate-50">📍 Add location</button>}
+    {f.type==='income'&&!sc&&<button type="button" onClick={()=>setSc(true)} className="rounded-full border border-dashed border-slate-300 px-3 py-1 text-xs text-slate-600 hover:border-slate-500 hover:bg-slate-50">🏢 Add company name</button>}</div>}
+   {sl&&<div className="flex items-center gap-2"><input autoFocus className={inp} placeholder="Location" value={f.loc||''} onChange={e=>setF({...f,loc:e.target.value})}/><button type="button" onClick={()=>{setSl(false);setF({...f,loc:''})}} className="px-2 text-slate-400 hover:text-red-500">✕</button></div>}
+   {f.type==='income'&&sc&&<div className="flex items-center gap-2"><input autoFocus className={inp} placeholder="Company name" value={f.co||''} onChange={e=>setF({...f,co:e.target.value})}/><button type="button" onClick={()=>{setSc(false);setF({...f,co:''})}} className="px-2 text-slate-400 hover:text-red-500">✕</button></div>}
    <button type="button" onClick={()=>setF({...f,star:!f.star})} className={'w-full rounded-lg border px-3 py-2 text-sm '+(f.star?'border-amber-400 bg-amber-50 text-amber-700':'border-slate-300 bg-white text-slate-600')}>{f.star?'★':'☆'} Mark as important</button>
-   <div className="flex gap-2"><button className={pri+' flex-1'}>{ed?'Update':'Add'}</button>{ed&&<button type="button" className={sec} onClick={()=>{setEd(null);setF(blank())}}>Cancel</button>}</div>
+   <div className="flex gap-2"><button className={pri+' flex-1'}>{ed?'Update':'Add'}</button>{ed&&<button type="button" className={sec} onClick={()=>{setEd(null);setSl(false);setSc(false);setF(blank())}}>Cancel</button>}</div>
    <button type="button" onClick={genRec} className={sec+' w-full'}>↻ Log this month's recurring bills</button></form>
   <div className={card+' space-y-2'}><h3 className="font-semibold">Category Manager (예산 설정)</h3>
    {s.cats.map(c=><div key={c.id} className="flex items-center gap-2 text-sm"><span className="w-24 truncate">{c.name}</span><span className={'rounded px-1.5 text-xs '+(c.type==='income'?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-600')}>{c.type==='income'?'in':'out'}</span>
@@ -200,7 +203,7 @@ function Ledger({s,setS}){
     <td><button title="Mark important" onClick={()=>setS(p=>({...p,tx:p.tx.map(x=>x.id===t.id?{...x,star:!x.star}:x)}))} className={'mr-1 '+(t.star?'text-amber-500':'text-slate-300 hover:text-amber-400')}>{t.star?'★':'☆'}</button>{t.cat}{t.rec&&<span title="Recurring"> ↻</span>}
      {t.co&&<div className="text-xs text-sky-700">🏢 {t.co}</div>}{t.loc&&<div className="text-xs text-slate-500">📍 {t.loc}</div>}<div className="text-xs text-slate-400">{t.memo}</div></td><td className="text-slate-600">{accN(t.acc)}</td>
     <td className={'n text-right font-medium '+(t.type==='income'?'text-emerald-600':'text-red-600')}>{t.type==='income'?'+':'−'}{fmt(t.amt,t.cur)} <span className="rounded bg-slate-100 px-1 text-[10px] text-slate-500">{t.cur}</span></td>
-    <td className="whitespace-nowrap text-right"><button className="mr-1 rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50" onClick={()=>{setEd(t.id);setF({...t,amt:String(t.amt)});window.scrollTo(0,0)}}>Edit</button><button className="rounded border border-red-200 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50" onClick={()=>{if(confirm('Delete this transaction?')){if(ed===t.id){setEd(null);setF(blank())}setS(p=>({...p,tx:p.tx.filter(x=>x.id!==t.id)}))}}}>Delete</button></td></tr>)}</tbody></table>
+    <td className="whitespace-nowrap text-right"><button className="mr-1 rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50" onClick={()=>{setEd(t.id);setSl(!!t.loc);setSc(!!t.co);setF({...t,amt:String(t.amt)});window.scrollTo(0,0)}}>Edit</button><button className="rounded border border-red-200 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50" onClick={()=>{if(confirm('Delete this transaction?')){if(ed===t.id){setEd(null);setSl(false);setSc(false);setF(blank())}setS(p=>({...p,tx:p.tx.filter(x=>x.id!==t.id)}))}}}>Delete</button></td></tr>)}</tbody></table>
    {!rows.length&&<p className="py-8 text-center text-sm text-slate-400">No transactions yet</p>}</div></div></div></div>)}
 
 function Archive({s,setS}){
@@ -309,7 +312,7 @@ const KO={'Dashboard':'대시보드','Ledger 가계부':'가계부 입력','Year
 'Email':'이메일','Account password (6+ characters)':'계정 비밀번호 (6자 이상)','Log in':'로그인','Create account':'계정 만들기','Use the same account on every device to see the same budget. This is separate from the app lock password.':'모든 기기에서 같은 계정을 쓰면 같은 가계부가 보입니다. 앱 잠금 비밀번호와는 별개입니다.',
 'Enter a valid email and a password of 6+ characters':'올바른 이메일과 6자 이상의 비밀번호를 입력하세요','Account created. Check your email to confirm it, then log in.':'계정이 만들어졌습니다. 이메일에서 확인한 뒤 로그인하세요.','No connection. Try again when online.':'연결되지 않았습니다. 온라인일 때 다시 시도하세요.',
 "Your account already has saved data.\n\nOK = use the account's data (replaces this device).\nCancel = upload this device's data (replaces the account's data).":'계정에 이미 저장된 데이터가 있습니다.\n\n확인 = 계정 데이터 사용 (이 기기의 데이터를 대체)\n취소 = 이 기기의 데이터 업로드 (계정 데이터를 대체)',
-'Fingerprint / Face unlock':'지문 / 얼굴 잠금 해제','On. Unlock with your device fingerprint or face. The password still works. To turn off, type your current password below first.':'켜짐. 기기의 지문 또는 얼굴로 잠금을 해제합니다. 비밀번호도 계속 사용할 수 있습니다. 끄려면 먼저 아래에 현재 비밀번호를 입력하세요.','Off. Turn on to unlock with your fingerprint or face.':'꺼짐. 켜면 지문이나 얼굴로 잠금을 해제할 수 있습니다.','Enter your current password below to turn it off':'끄려면 아래에 현재 비밀번호를 입력하세요','Could not set up fingerprint on this device':'이 기기에서 지문을 설정할 수 없습니다','🔐 Use fingerprint':'🔐 지문으로 잠금 해제','Company name':'회사명','Location':'위치','e.g. Starbucks Gangnam':'예: 스타벅스 강남','Mark as important':'중요 표시','Mark important':'중요 표시','★ Important':'★ 중요','Account Balances':'계좌 잔액','Total balance':'총 잔액','Private Ledger':'프라이빗 가계부','Show':'보기','Hide':'숨기기','Incorrect password':'비밀번호가 틀렸습니다','UNLOCK':'잠금 해제'};
+'Fingerprint / Face unlock':'지문 / 얼굴 잠금 해제','On. Unlock with your device fingerprint or face. The password still works. To turn off, type your current password below first.':'켜짐. 기기의 지문 또는 얼굴로 잠금을 해제합니다. 비밀번호도 계속 사용할 수 있습니다. 끄려면 먼저 아래에 현재 비밀번호를 입력하세요.','Off. Turn on to unlock with your fingerprint or face.':'꺼짐. 켜면 지문이나 얼굴로 잠금을 해제할 수 있습니다.','Enter your current password below to turn it off':'끄려면 아래에 현재 비밀번호를 입력하세요','Could not set up fingerprint on this device':'이 기기에서 지문을 설정할 수 없습니다','🔐 Use fingerprint':'🔐 지문으로 잠금 해제','Company name':'회사명','Location':'위치','e.g. Starbucks Gangnam':'예: 스타벅스 강남','Mark as important':'중요 표시','Mark important':'중요 표시','★ Important':'★ 중요','Account Balances':'계좌 잔액','Total balance':'총 잔액','📍 Add location':'📍 위치 추가','🏢 Add company name':'🏢 회사명 추가','Private Ledger':'프라이빗 가계부','Show':'보기','Hide':'숨기기','Incorrect password':'비밀번호가 틀렸습니다','UNLOCK':'잠금 해제'};
 const RX=[[/^You spent (.+) \((.+)%\) (less|more) than in (\d+)$/,m=>m[4]+'년보다 '+m[1]+' ('+m[2]+'%) '+(m[3]==='less'?'덜':'더')+' 썼어요'],[/^Delete (.+)\?$/,m=>m[1]+' 계좌를 삭제할까요?'],[/^Reset Year (\d+)$/,m=>m[1]+'년 초기화']];
 const trs=s=>{const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),c=m[2];if(!c)return s;let o=KO[c];if(o===undefined)for(const [r,f] of RX){const x=c.match(r);if(x){o=f(x);break}}return o===undefined?s:m[1]+o+m[3]};
 const TN=new WeakMap();
