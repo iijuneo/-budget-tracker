@@ -147,7 +147,7 @@ const now=new Date();const tot0=s.accounts.reduce((x,ac)=>x+conv(s,ac.start,ac.c
 function Ledger({s,setS}){
  const today=new Date().toISOString().slice(0,10);
  const blank=()=>({date:today.startsWith(s.year)?today:s.year+'-01-01',type:'expense',cat:'',acc:s.accounts[0]?.id||'',amt:'',cur:s.accounts[0]?.cur||'KRW',rec:false,memo:'',loc:'',co:'',star:false});
- const [f,setF]=useState(blank);const [ed,setEd]=useState(null);const [sl,setSl]=useState(false),[sc,setSc]=useState(false);
+ const [f,setF]=useState(blank);const [ed,setEd]=useState(null);const [sl,setSl]=useState(false),[sc,setSc]=useState(false);const [vis,setVis]=useState(5);
  const [fl,setFl]=useState({m:'',t:'',a:'',c:'',s:false});
  const [nc,setNc]=useState({name:'',type:'expense'});
  const cats=s.cats.filter(c=>c.type===f.type);
@@ -160,6 +160,7 @@ function Ledger({s,setS}){
    const add=Object.values(latest).filter(t=>!p.tx.some(x=>x.rec&&x.cat===t.cat&&x.memo===t.memo&&x.acc===t.acc&&x.date.slice(0,7)===mo)).map(t=>({...t,id:uid(),date:mo+'-'+t.date.slice(8)}));
    return{...p,tx:[...p.tx,...add]}})};
  const rows=s.tx.filter(t=>(fl.m===''||+t.date.slice(5,7)-1===+fl.m)&&(!fl.t||t.type===fl.t)&&(!fl.a||t.acc===fl.a)&&(!fl.c||t.cur===fl.c)&&(!fl.s||t.star)).sort((x,y)=>y.date.localeCompare(x.date));
+ useEffect(()=>setVis(5),[fl.m,fl.t,fl.a,fl.c,fl.s]);
  const accN=id=>s.accounts.find(a=>a.id===id)?.name||'—';
  return(<div className="grid gap-4 lg:grid-cols-[380px_1fr]"><div className="space-y-4">
   <form onSubmit={save} className={card+' space-y-3'}><h3 className="font-semibold">{ed?'Edit Entry':'Quick Entry'}</h3>
@@ -199,12 +200,13 @@ function Ledger({s,setS}){
   <select className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm" value={fl.c} onChange={e=>setFl({...fl,c:e.target.value})}><option value="">All currencies</option>{CK.map(k=><option key={k}>{k}</option>)}</select>
   <button className={'rounded-lg border px-2 py-1 text-sm '+(fl.s?'border-amber-400 bg-amber-50 text-amber-700':'border-slate-300 bg-white text-slate-600')} onClick={()=>setFl({...fl,s:!fl.s})}>★ Important</button></div>
   <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs text-slate-500"><tr><th className="py-1">Date</th><th>Category</th><th>Account</th><th className="text-right">Amount</th><th></th></tr></thead>
-   <tbody>{rows.map(t=><tr key={t.id} className="border-t border-slate-100"><td className="n py-2">{t.date.slice(5)}</td>
+   <tbody>{rows.slice(0,vis).map(t=><tr key={t.id} className="border-t border-slate-100"><td className="n py-2">{t.date.slice(5)}</td>
     <td><button title="Mark important" onClick={()=>setS(p=>({...p,tx:p.tx.map(x=>x.id===t.id?{...x,star:!x.star}:x)}))} className={'mr-1 '+(t.star?'text-amber-500':'text-slate-300 hover:text-amber-400')}>{t.star?'★':'☆'}</button>{t.cat}{t.rec&&<span title="Recurring"> ↻</span>}
      {t.co&&<div className="text-xs text-sky-700">🏢 {t.co}</div>}{t.loc&&<div className="text-xs text-slate-500">📍 {t.loc}</div>}<div className="text-xs text-slate-400">{t.memo}</div></td><td className="text-slate-600">{accN(t.acc)}</td>
     <td className={'n text-right font-medium '+(t.type==='income'?'text-emerald-600':'text-red-600')}>{t.type==='income'?'+':'−'}{fmt(t.amt,t.cur)} <span className="rounded bg-slate-100 px-1 text-[10px] text-slate-500">{t.cur}</span></td>
     <td className="whitespace-nowrap text-right"><button className="mr-1 rounded border border-slate-300 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50" onClick={()=>{setEd(t.id);setSl(!!t.loc);setSc(!!t.co);setF({...t,amt:String(t.amt)});window.scrollTo(0,0)}}>Edit</button><button className="rounded border border-red-200 px-2 py-0.5 text-xs text-red-600 hover:bg-red-50" onClick={()=>{if(confirm('Delete this transaction?')){if(ed===t.id){setEd(null);setSl(false);setSc(false);setF(blank())}setS(p=>({...p,tx:p.tx.filter(x=>x.id!==t.id)}))}}}>Delete</button></td></tr>)}</tbody></table>
-   {!rows.length&&<p className="py-8 text-center text-sm text-slate-400">No transactions yet</p>}</div></div></div></div>)}
+   {!rows.length&&<p className="py-8 text-center text-sm text-slate-400">No transactions yet</p>}</div>
+  {rows.length>5&&<div className="mt-3 flex justify-center gap-2">{vis<rows.length&&<button className={sec} onClick={()=>setVis(vis+10)}>Show more ({rows.length-vis} more)</button>}{vis>5&&<button className={sec} onClick={()=>setVis(5)}>Show less</button>}</div>}</div></div></div>)}
 
 function Archive({s,setS}){
  const b=s.base;
@@ -312,7 +314,7 @@ const KO={'Dashboard':'대시보드','Ledger 가계부':'가계부 입력','Year
 'Email':'이메일','Account password (6+ characters)':'계정 비밀번호 (6자 이상)','Log in':'로그인','Create account':'계정 만들기','Use the same account on every device to see the same budget. This is separate from the app lock password.':'모든 기기에서 같은 계정을 쓰면 같은 가계부가 보입니다. 앱 잠금 비밀번호와는 별개입니다.',
 'Enter a valid email and a password of 6+ characters':'올바른 이메일과 6자 이상의 비밀번호를 입력하세요','Account created. Check your email to confirm it, then log in.':'계정이 만들어졌습니다. 이메일에서 확인한 뒤 로그인하세요.','No connection. Try again when online.':'연결되지 않았습니다. 온라인일 때 다시 시도하세요.',
 "Your account already has saved data.\n\nOK = use the account's data (replaces this device).\nCancel = upload this device's data (replaces the account's data).":'계정에 이미 저장된 데이터가 있습니다.\n\n확인 = 계정 데이터 사용 (이 기기의 데이터를 대체)\n취소 = 이 기기의 데이터 업로드 (계정 데이터를 대체)',
-'Fingerprint / Face unlock':'지문 / 얼굴 잠금 해제','On. Unlock with your device fingerprint or face. The password still works. To turn off, type your current password below first.':'켜짐. 기기의 지문 또는 얼굴로 잠금을 해제합니다. 비밀번호도 계속 사용할 수 있습니다. 끄려면 먼저 아래에 현재 비밀번호를 입력하세요.','Off. Turn on to unlock with your fingerprint or face.':'꺼짐. 켜면 지문이나 얼굴로 잠금을 해제할 수 있습니다.','Enter your current password below to turn it off':'끄려면 아래에 현재 비밀번호를 입력하세요','Could not set up fingerprint on this device':'이 기기에서 지문을 설정할 수 없습니다','🔐 Use fingerprint':'🔐 지문으로 잠금 해제','Company name':'회사명','Location':'위치','e.g. Starbucks Gangnam':'예: 스타벅스 강남','Mark as important':'중요 표시','Mark important':'중요 표시','★ Important':'★ 중요','Account Balances':'계좌 잔액','Total balance':'총 잔액','📍 Add location':'📍 위치 추가','🏢 Add company name':'🏢 회사명 추가','Private Ledger':'프라이빗 가계부','Show':'보기','Hide':'숨기기','Incorrect password':'비밀번호가 틀렸습니다','UNLOCK':'잠금 해제'};
+'Fingerprint / Face unlock':'지문 / 얼굴 잠금 해제','On. Unlock with your device fingerprint or face. The password still works. To turn off, type your current password below first.':'켜짐. 기기의 지문 또는 얼굴로 잠금을 해제합니다. 비밀번호도 계속 사용할 수 있습니다. 끄려면 먼저 아래에 현재 비밀번호를 입력하세요.','Off. Turn on to unlock with your fingerprint or face.':'꺼짐. 켜면 지문이나 얼굴로 잠금을 해제할 수 있습니다.','Enter your current password below to turn it off':'끄려면 아래에 현재 비밀번호를 입력하세요','Could not set up fingerprint on this device':'이 기기에서 지문을 설정할 수 없습니다','🔐 Use fingerprint':'🔐 지문으로 잠금 해제','Company name':'회사명','Location':'위치','e.g. Starbucks Gangnam':'예: 스타벅스 강남','Mark as important':'중요 표시','Mark important':'중요 표시','★ Important':'★ 중요','Account Balances':'계좌 잔액','Total balance':'총 잔액','📍 Add location':'📍 위치 추가','🏢 Add company name':'🏢 회사명 추가','Show more (':'더 보기 (','more)':'건 남음)','Show less':'접기','Private Ledger':'프라이빗 가계부','Show':'보기','Hide':'숨기기','Incorrect password':'비밀번호가 틀렸습니다','UNLOCK':'잠금 해제'};
 const RX=[[/^You spent (.+) \((.+)%\) (less|more) than in (\d+)$/,m=>m[4]+'년보다 '+m[1]+' ('+m[2]+'%) '+(m[3]==='less'?'덜':'더')+' 썼어요'],[/^Delete (.+)\?$/,m=>m[1]+' 계좌를 삭제할까요?'],[/^Reset Year (\d+)$/,m=>m[1]+'년 초기화']];
 const trs=s=>{const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),c=m[2];if(!c)return s;let o=KO[c];if(o===undefined)for(const [r,f] of RX){const x=c.match(r);if(x){o=f(x);break}}return o===undefined?s:m[1]+o+m[3]};
 const TN=new WeakMap();
