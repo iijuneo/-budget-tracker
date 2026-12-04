@@ -64,16 +64,16 @@ function Donut({data,base}){
  </div>)}
 
 function Dashboard({s,setS}){
- const [m,setM]=useState('all');const [ct,setCt]=useState('expense');const [mp,setMp]=useState(false);
+ const [m,setM]=useState('all');const [ct,setCt]=useState('expense');const [mp,setMp]=useState(false);const [cm,setCm]=useState(false);
  const [acm,setAcm]=useState(false);const [rs,setRs]=useState(false);
  const [a,setA]=useState({name:'',type:'Bank Account',cur:'KRW',start:''});
  const [da,setDa]=useState(null);
  const b=s.base;
- const list=s.tx.filter(t=>m==='all'||+t.date.slice(5,7)-1===m);
+ const listAll=s.tx.filter(t=>m==='all'||+t.date.slice(5,7)-1===m);const ex=new Set(s.cats.filter(c=>c.excl).map(c=>c.type+':'+c.name));const list=listAll.filter(t=>!ex.has(t.type+':'+t.cat));const nEx=ex.size;
  const sum=ty=>list.filter(t=>t.type===ty).reduce((x,t)=>x+conv(s,t.amt,t.cur,b),0);
  const inc=sum('income'),exp=sum('expense');
- const byCat=ty=>{const o={};list.filter(t=>t.type===ty).forEach(t=>o[t.cat]=(o[t.cat]||0)+conv(s,t.amt,t.cur,b));return Object.entries(o).map(([name,v])=>({name,v})).sort((x,y)=>y.v-x.v)};
- const buds=s.cats.filter(c=>c.type==='expense'&&c.cap>0).map(c=>{const cap=conv(s,c.cap,c.capCur,b)*(m==='all'?12:1);const sp=byCat('expense').find(x=>x.name===c.name)?.v||0;return{...c,cap,sp,r:sp/cap}});
+ const byCat=(ty,L=list)=>{const o={};L.filter(t=>t.type===ty).forEach(t=>o[t.cat]=(o[t.cat]||0)+conv(s,t.amt,t.cur,b));return Object.entries(o).map(([name,v])=>({name,v})).sort((x,y)=>y.v-x.v)};
+ const buds=s.cats.filter(c=>c.type==='expense'&&c.cap>0).map(c=>{const cap=conv(s,c.cap,c.capCur,b)*(m==='all'?12:1);const sp=byCat('expense',listAll).find(x=>x.name===c.name)?.v||0;return{...c,cap,sp,r:sp/cap}});
  const worst=buds.reduce((x,c)=>Math.max(x,c.r),0);
  const health=!buds.length?['No budgets set','text-slate-500']:worst>1?['Over budget','text-red-600']:worst>0.8?['Near limit','text-amber-600']:['On track','text-emerald-600'];
 const now=new Date();const tot0=s.accounts.reduce((x,ac)=>x+conv(s,ac.start,ac.cur,b),0);
@@ -98,8 +98,9 @@ const now=new Date();const tot0=s.accounts.reduce((x,ac)=>x+conv(s,ac.start,ac.c
   <div className="flex flex-wrap items-center justify-between gap-2">
    <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{s.year} Dashboard</h2>
    <button onClick={()=>setRs(true)} className={btn+' bg-red-600 text-white hover:bg-red-700'}>Reset Year</button></div>
-  <div className="relative inline-block">
+  <div className="relative flex flex-wrap items-center gap-2">
    <button onClick={()=>setMp(!mp)} className={sec+' flex items-center gap-2'}>📅 {m==='all'?'Whole Year':MN[m]} <span className="text-xs text-slate-400">▾</span></button>
+   <button className={sec+' flex items-center gap-2'} onClick={()=>setCm(true)}>☑ Choose categories{nEx>0&&<span className="rounded-full bg-amber-100 px-1.5 text-xs text-amber-800">{nEx} off</span>}</button>
    {mp&&<><div className="fixed inset-0 z-30" onClick={()=>setMp(false)}/><div className={card+' absolute left-0 top-full z-40 mt-2 w-64 !p-3'}>
     <button onClick={()=>{setM('all');setMp(false)}} className={'mb-2 w-full rounded-lg border px-3 py-1.5 text-sm '+(m==='all'?'border-slate-900 bg-slate-900 text-white':'border-slate-300 bg-white text-slate-600 hover:bg-slate-50')}>Whole Year</button>
     <div className="grid grid-cols-4 gap-1.5">{MN.map((x,i)=><button key={x} onClick={()=>{setM(i);setMp(false)}} className={'rounded-lg border px-2 py-1.5 text-sm '+(m===i?'border-slate-900 bg-slate-900 text-white':'border-slate-300 bg-white text-slate-600 hover:bg-slate-50')}>{x}</button>)}</div></div></>}
@@ -137,6 +138,11 @@ const now=new Date();const tot0=s.accounts.reduce((x,ac)=>x+conv(s,ac.start,ac.c
     <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">{buds.map(c=><div key={c.id}>
      <div className="flex justify-between text-sm"><span>{c.name} {c.r>1?'🔴':c.r>0.8?'⚠️':''}</span><span className="n text-slate-500">{fmt(c.sp,b)} / {fmt(c.cap,b)}</span></div>
      <div className="mt-1 h-2 rounded-full bg-slate-100"><div className={'h-2 rounded-full '+(c.r>1?'bg-red-500':c.r>0.8?'bg-amber-500':'bg-emerald-500')} style={{width:Math.min(100,c.r*100)+'%'}}/></div></div>)}</div></div>
+  {cm&&<Modal title="Choose categories" onClose={()=>setCm(false)}><p className="mb-3 text-xs text-slate-500">Tick the categories to include in Total Earnings, Total Expenses, Net Cash Flow and the Category Breakdown. Unticked ones are left out of those totals only. Account balances and your transaction history are not changed.</p>
+   <button className={sec+' mb-3 w-full'} onClick={()=>setS(p=>({...p,cats:p.cats.map(x=>({...x,excl:false}))}))}>Include all</button>
+   {['expense','income'].map(ty=><div key={ty} className="mb-3"><p className="mb-1 text-xs font-medium uppercase text-slate-500">{ty==='expense'?'Expense categories':'Income categories'}</p>
+    {s.cats.filter(c=>c.type===ty).map(c=><label key={c.id} className="flex items-center gap-2 py-1 text-sm"><input type="checkbox" checked={!c.excl} onChange={()=>setS(p=>({...p,cats:p.cats.map(x=>x.id===c.id?{...x,excl:!x.excl}:x)}))}/>{c.name}</label>)}</div>)}
+   <button className={pri+' w-full'} onClick={()=>setCm(false)}>Done</button></Modal>}
   {acm&&<Modal title="Add Account" onClose={()=>setAcm(false)}><div className="space-y-3">
    <Field l="Name"><input className={inp} value={a.name} onChange={e=>setA({...a,name:e.target.value})}/></Field>
    <Field l="Type"><select className={inp} value={a.type} onChange={e=>setA({...a,type:e.target.value})}><option value="Bank Account">Bank Account</option><option value="Card">Card</option></select></Field>
@@ -328,7 +334,7 @@ const KO={'Dashboard':'대시보드','Ledger 가계부':'가계부 입력','Year
 'Email':'이메일','Account password (6+ characters)':'계정 비밀번호 (6자 이상)','Log in':'로그인','Create account':'계정 만들기','Use the same account on every device to see the same budget. This is separate from the app lock password.':'모든 기기에서 같은 계정을 쓰면 같은 가계부가 보입니다. 앱 잠금 비밀번호와는 별개입니다.',
 'Enter a valid email and a password of 6+ characters':'올바른 이메일과 6자 이상의 비밀번호를 입력하세요','Account created. Check your email to confirm it, then log in.':'계정이 만들어졌습니다. 이메일에서 확인한 뒤 로그인하세요.','No connection. Try again when online.':'연결되지 않았습니다. 온라인일 때 다시 시도하세요.',
 "Your account already has saved data.\n\nOK = use the account's data (replaces this device).\nCancel = upload this device's data (replaces the account's data).":'계정에 이미 저장된 데이터가 있습니다.\n\n확인 = 계정 데이터 사용 (이 기기의 데이터를 대체)\n취소 = 이 기기의 데이터 업로드 (계정 데이터를 대체)',
-'Fingerprint / Face unlock':'지문 / 얼굴 잠금 해제','On. Unlock with your device fingerprint or face. The password still works. To turn off, type your current password below first.':'켜짐. 기기의 지문 또는 얼굴로 잠금을 해제합니다. 비밀번호도 계속 사용할 수 있습니다. 끄려면 먼저 아래에 현재 비밀번호를 입력하세요.','Off. Turn on to unlock with your fingerprint or face.':'꺼짐. 켜면 지문이나 얼굴로 잠금을 해제할 수 있습니다.','Enter your current password below to turn it off':'끄려면 아래에 현재 비밀번호를 입력하세요','Could not set up fingerprint on this device':'이 기기에서 지문을 설정할 수 없습니다','🔐 Use fingerprint':'🔐 지문으로 잠금 해제','Company name':'회사명','Location':'위치','e.g. Starbucks Gangnam':'예: 스타벅스 강남','Mark as important':'중요 표시','Mark important':'중요 표시','★ Important':'★ 중요','Account Balances':'계좌 잔액','Total balance':'총 잔액','📍 Add location':'📍 위치 추가','🏢 Add company name':'🏢 회사명 추가','Show more (':'더 보기 (','more)':'건 남음)','Show less':'접기','Menu':'메뉴','Edit profile':'프로필 수정','Change photo':'사진 변경','Remove photo':'사진 삭제','Your name':'이름 입력','Not signed in':'로그인하지 않음','Could not read that image':'이미지를 읽을 수 없습니다','Guest':'게스트','🌐 Language':'🌐 언어','Private Ledger':'프라이빗 가계부','Show':'보기','Hide':'숨기기','Incorrect password':'비밀번호가 틀렸습니다','UNLOCK':'잠금 해제'};
+'Fingerprint / Face unlock':'지문 / 얼굴 잠금 해제','On. Unlock with your device fingerprint or face. The password still works. To turn off, type your current password below first.':'켜짐. 기기의 지문 또는 얼굴로 잠금을 해제합니다. 비밀번호도 계속 사용할 수 있습니다. 끄려면 먼저 아래에 현재 비밀번호를 입력하세요.','Off. Turn on to unlock with your fingerprint or face.':'꺼짐. 켜면 지문이나 얼굴로 잠금을 해제할 수 있습니다.','Enter your current password below to turn it off':'끄려면 아래에 현재 비밀번호를 입력하세요','Could not set up fingerprint on this device':'이 기기에서 지문을 설정할 수 없습니다','🔐 Use fingerprint':'🔐 지문으로 잠금 해제','Company name':'회사명','Location':'위치','e.g. Starbucks Gangnam':'예: 스타벅스 강남','Mark as important':'중요 표시','Mark important':'중요 표시','★ Important':'★ 중요','Account Balances':'계좌 잔액','Total balance':'총 잔액','📍 Add location':'📍 위치 추가','🏢 Add company name':'🏢 회사명 추가','Show more (':'더 보기 (','more)':'건 남음)','Show less':'접기','Menu':'메뉴','☑ Choose categories':'☑ 카테고리 선택','off':'제외','Choose categories':'카테고리 선택','Tick the categories to include in Total Earnings, Total Expenses, Net Cash Flow and the Category Breakdown. Unticked ones are left out of those totals only. Account balances and your transaction history are not changed.':'총 수입, 총 지출, 순현금흐름, 카테고리별 분석에 포함할 카테고리를 선택하세요. 선택하지 않은 항목은 이 합계에서만 제외되며, 계좌 잔액과 거래 내역은 바뀌지 않습니다.','Expense categories':'지출 카테고리','Income categories':'수입 카테고리','Include all':'모두 포함','Done':'완료','Edit profile':'프로필 수정','Change photo':'사진 변경','Remove photo':'사진 삭제','Your name':'이름 입력','Not signed in':'로그인하지 않음','Could not read that image':'이미지를 읽을 수 없습니다','Guest':'게스트','🌐 Language':'🌐 언어','Private Ledger':'프라이빗 가계부','Show':'보기','Hide':'숨기기','Incorrect password':'비밀번호가 틀렸습니다','UNLOCK':'잠금 해제'};
 const RX=[[/^You spent (.+) \((.+)%\) (less|more) than in (\d+)$/,m=>m[4]+'년보다 '+m[1]+' ('+m[2]+'%) '+(m[3]==='less'?'덜':'더')+' 썼어요'],[/^Delete (.+)\?$/,m=>m[1]+' 계좌를 삭제할까요?'],[/^Reset Year (\d+)$/,m=>m[1]+'년 초기화']];
 const trs=s=>{const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),c=m[2];if(!c)return s;let o=KO[c];if(o===undefined)for(const [r,f] of RX){const x=c.match(r);if(x){o=f(x);break}}return o===undefined?s:m[1]+o+m[3]};
 const TN=new WeakMap();
